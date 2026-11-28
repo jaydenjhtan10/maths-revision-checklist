@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GCSE Maths 1–9 — Minimalist Revision & RAG Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: '#09090b',
+                        surface: '#0f1115',
+                        hairline: '#1f222a',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #09090b;
+            color: #f4f4f5;
+            font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        .progress-segment {
+            transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        /* Minimalist custom checkbox */
+        .minimal-check {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 17px;
+            height: 17px;
+            border: 1.5px solid #3f3f46;
+            border-radius: 5px;
+            background-color: transparent;
+            cursor: pointer;
+            display: inline-grid;
+            place-content: center;
+            transition: all 0.15s ease;
+        }
+        .minimal-check:hover {
+            border-color: #71717a;
+        }
+        .minimal-check:checked {
+            background-color: #f4f4f5;
+            border-color: #f4f4f5;
+        }
+        .minimal-check:checked::before {
+            content: "";
+            width: 9px;
+            height: 9px;
+            background-color: #09090b;
+            clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+        }
+        /* Subtle custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #09090b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #27272a;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3f3f46;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-zinc-800 selection:text-zinc-100">
+
+    <!-- Minimalist Toast Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Lightweight Inline/Modal Confirmation for Reset -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+        <div class="bg-[#0f1115] border border-[#1f222a] rounded-xl max-w-sm w-full p-5">
+            <h3 class="text-sm font-semibold text-zinc-100">Reset all revision progress?</h3>
+            <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">
+                This permanently clears all checkmarks, RAG confidence ratings, and notes in browser storage.
+            </p>
+            <div class="flex justify-end gap-2 mt-5">
+                <button id="confirm-cancel-btn" class="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-200 bg-zinc-900 hover:bg-zinc-800 border border-[#1f222a] rounded-lg transition">
+                    Cancel
+                </button>
+                <button id="confirm-proceed-btn" class="px-3 py-1.5 text-xs font-medium text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 rounded-lg transition">
+                    Reset Data
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Focus Picker Modal -->
+    <div id="focus-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+        <div class="bg-[#0f1115] border border-[#1f222a] rounded-xl max-w-md w-full p-5 relative">
+            <button onclick="closeFocusModal()" class="absolute top-4 right-4 text-zinc-500 hover:text-zinc-200 p-1 rounded-md transition" aria-label="Close modal">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5 pr-7">
+                <!-- Mode Toggle: Due Queue vs Weakest RAG -->
+                <div class="inline-flex items-center bg-[#09090b] border border-[#1f222a] p-0.5 rounded-lg" role="group" aria-label="Focus mode">
+                    <button type="button" id="focus-mode-due" onclick="setFocusMode('due')" class="px-2 py-1 text-[11px] font-mono rounded-md transition bg-zinc-800 text-zinc-100">
+                        Due Queue
+                    </button>
+                    <button type="button" id="focus-mode-rag" onclick="setFocusMode('rag')" class="px-2 py-1 text-[11px] font-mono rounded-md transition text-zinc-500 hover:text-zinc-300">
+                        Weakest RAG
+                    </button>
+                </div>
+
+                <select id="focus-grade-band" onchange="pickRandomFocusTopic()" aria-label="Focus grade band" class="px-2 py-1 text-[11px] font-mono bg-[#09090b] border border-[#1f222a] focus:border-zinc-600 rounded-md text-zinc-300 focus:outline-none transition">
+                    <option value="all">All Grades (1–9)</option>
+                    <option value="1-3">Grades 1–3</option>
+                    <option value="4-5">Grades 4–5</option>
+                    <option value="6-7">Grades 6–7</option>
+                    <option value="8-9">Grades 8–9</option>
+                </select>
+            </div>
+
+            <div id="focus-content">
+                <!-- Populated dynamically -->
+            </div>
+
+            <!-- Spaced Repetition Quick Log Actions inside Modal -->
+            <div id="focus-sr-actions" class="mt-5 pt-4 border-t border-[#1f222a] space-y-2.5">
+                <!-- Populated dynamically with Hard / Okay / Confident interval buttons -->
+            </div>
+
+            <div class="mt-3 pt-3 border-t border-[#1f222a]/60 flex items-center justify-between gap-2">
+                <button onclick="pickRandomFocusTopic()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-[#1f222a] rounded-lg transition">
+                    <i data-lucide="shuffle" class="w-3.5 h-3.5 text-zinc-400"></i>
+                    <span>Next Topic</span>
+                </button>
+                <button id="focus-jump-btn" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-[#1f222a] rounded-lg transition">
+                    <span>Open in List</span>
+                    <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Minimalist Sticky Header -->
+    <header class="border-b border-[#1f222a] bg-[#09090b]/95 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Left: Emblem, Title & Memory Indicator -->
+            <div class="flex items-center gap-2.5 shrink-0">
+                <span class="font-mono text-xs text-zinc-300 bg-[#0f1115] border border-[#1f222a] px-2 py-1 rounded-md whitespace-nowrap">∑π</span>
+                <h1 class="text-sm font-semibold tracking-tight text-zinc-100 whitespace-nowrap">GCSE Maths 1–9</h1>
+                <span class="hidden sm:inline font-mono text-[11px] text-zinc-500 whitespace-nowrap">Full Spec</span>
+                <span class="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 pl-2.5 border-l border-[#1f222a] whitespace-nowrap">
+                    <span id="save-indicator" class="w-1.5 h-1.5 rounded-full bg-emerald-500/80 transition-colors shrink-0"></span>
+                    <span id="save-status-text" class="font-mono">Saved</span>
+                </span>
+            </div>
+
+            <!-- Right: How to Use Toggle, Focus Queue & Backup Controls -->
+            <div class="flex items-center gap-2 shrink-0">
+                <button
+                    type="button"
+                    onclick="toggleHowToUse()"
+                    id="how-to-toggle-btn"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-300 hover:text-zinc-100 bg-[#0f1115] hover:bg-zinc-900 border border-[#1f222a] hover:border-zinc-700 transition whitespace-nowrap"
+                >
+                    <i data-lucide="help-circle" class="w-3.5 h-3.5 text-zinc-400"></i>
+                    <span>How to Use</span>
+                </button>
+
+                <button
+                    type="button"
+                    onclick="openFocusModal()"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-100 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-zinc-600 transition whitespace-nowrap"
+                >
+                    <span id="header-due-dot" class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse shrink-0"></span>
+                    <span>Focus Queue</span>
+                </button>
+
+                <div class="inline-flex items-center gap-1 pl-1 border-l border-[#1f222a]">
+                    <button type="button" onclick="exportProgress()" title="Export JSON backup" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-[#0f1115] border border-transparent hover:border-[#1f222a] transition" aria-label="Export JSON">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    </button>
+
+                    <label title="Import JSON backup" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-[#0f1115] border border-transparent hover:border-[#1f222a] transition cursor-pointer" aria-label="Import JSON">
+                        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                        <input type="file" id="import-file-input" accept=".json" class="hidden" onchange="importProgress(event)">
+                    </label>
+
+                    <button type="button" onclick="requestResetProgress()" title="Reset all progress" class="p-1.5 rounded-lg text-zinc-400 hover:text-red-400 hover:bg-[#0f1115] border border-transparent hover:border-[#1f222a] transition" aria-label="Reset progress">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+
+        <!-- Row 2: Collapsible 'How to Use' Guide Panel -->
+        <section id="how-to-panel" aria-label="How to Use Guide" class="bg-[#0f1115] border border-[#1f222a] rounded-xl p-4 sm:p-5 space-y-3.5">
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <span class="font-mono text-[11px] uppercase tracking-wider text-zinc-400">How to Use</span>
+                    <span class="text-[11px] text-zinc-600 hidden sm:inline">· Spaced Repetition & RAG Workflow</span>
+                </div>
+                <button
+                    type="button"
+                    onclick="toggleHowToUse(false)"
+                    class="inline-flex items-center gap-1 text-xs font-mono text-zinc-500 hover:text-zinc-200 px-2 py-0.5 rounded-md hover:bg-zinc-900 transition whitespace-nowrap"
+                    aria-label="Hide How to Use guide"
+                >
+                    <span>Hide</span>
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div class="bg-[#09090b] border border-[#1f222a] rounded-lg p-3 space-y-1">
+                    <div class="flex items-center gap-2 text-xs font-medium text-zinc-200">
+                        <span class="font-mono text-[11px] text-zinc-500">01</span>
+                        <span>Rate & Schedule (RAG)</span>
+                    </div>
+                    <p class="text-xs text-zinc-400 leading-relaxed">
+                        Click the Red, Amber, or Green dots on any topic to rate confidence—this automatically schedules your next review (<span class="font-mono text-zinc-300">1d</span> Red, <span class="font-mono text-zinc-300">3d+</span> Amber, <span class="font-mono text-zinc-300">3d → 7d → 14d → 30d</span> Green).
+                    </p>
+                </div>
+
+                <div class="bg-[#09090b] border border-[#1f222a] rounded-lg p-3 space-y-1">
+                    <div class="flex items-center gap-2 text-xs font-medium text-zinc-200">
+                        <span class="font-mono text-[11px] text-zinc-500">02</span>
+                        <span>Work the Focus Queue</span>
+                    </div>
+                    <p class="text-xs text-zinc-400 leading-relaxed">
+                        Prioritize topics marked <span class="font-mono text-rose-400">DUE TODAY</span> or <span class="font-mono text-rose-300">OVERDUE</span>, or open the <strong class="font-medium text-zinc-200">Focus Queue</strong> modal to drill due or weak topics by grade band.
+                    </p>
+                </div>
+
+                <div class="bg-[#09090b] border border-[#1f222a] rounded-lg p-3 space-y-1">
+                    <div class="flex items-center gap-2 text-xs font-medium text-zinc-200">
+                        <span class="font-mono text-[11px] text-zinc-500">03</span>
+                        <span>Track Notes & Local Memory</span>
+                    </div>
+                    <p class="text-xs text-zinc-400 leading-relaxed">
+                        Click the drawer icon on any topic row to view exam tips and save mistake notes. Everything persists automatically in browser storage (with JSON backup/restore).
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Row 3: Overview & Status Filters Card -->
+        <section aria-label="Progress Summary" class="bg-[#0f1115] border border-[#1f222a] rounded-xl p-4 sm:p-5 space-y-4">
+            <!-- Top Row: Completion Stats & Due Today Pill -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-baseline gap-3">
+                    <span id="stat-completion-pct" class="font-mono text-2xl sm:text-3xl font-medium text-zinc-100 tabular-nums leading-none whitespace-nowrap">0%</span>
+                    <span id="stat-completion-fraction" class="font-mono text-xs text-zinc-400 tabular-nums whitespace-nowrap">0 / 38 Completed</span>
+                </div>
+
+                <button
+                    type="button"
+                    onclick="setRagPill('due')"
+                    id="header-due-badge"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono bg-rose-500/10 text-rose-400 border border-rose-500/25 hover:bg-rose-500/20 transition tabular-nums whitespace-nowrap shrink-0"
+                >
+                    <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
+                    <span id="stat-due-today">0 Due Today</span>
+                </button>
+            </div>
+
+            <!-- Thin Segmented Progress Line -->
+            <div class="w-full h-1.5 bg-zinc-900 rounded-full overflow-hidden flex gap-px" title="RAG Confidence Distribution">
+                <div id="bar-green" class="progress-segment bg-emerald-500 h-full" style="width: 0%"></div>
+                <div id="bar-amber" class="progress-segment bg-amber-500 h-full" style="width: 0%"></div>
+                <div id="bar-red" class="progress-segment bg-red-500 h-full" style="width: 0%"></div>
+            </div>
+
+            <!-- Dedicated Horizontal Row of Status Filter Pills -->
+            <div class="pt-3 border-t border-[#1f222a]/80 flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by status">
+                <button type="button" onclick="setRagPill('all')" id="pill-all" class="rag-pill px-2.5 py-1 rounded-md text-xs font-mono transition border border-zinc-700 bg-zinc-800/90 text-zinc-100 inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <span>All</span>
+                    <span id="count-all" class="text-zinc-400 tabular-nums">38</span>
+                </button>
+                <button type="button" onclick="setRagPill('due')" id="pill-due" class="rag-pill px-2.5 py-1 rounded-md text-xs font-mono transition border border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <i data-lucide="clock" class="w-3 h-3 text-rose-400 shrink-0"></i>
+                    <span>Due</span>
+                    <span id="count-due" class="text-zinc-500 tabular-nums">0</span>
+                </button>
+                <button type="button" onclick="setRagPill('red')" id="pill-red" class="rag-pill px-2.5 py-1 rounded-md text-xs font-mono transition border border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <span class="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0"></span>
+                    <span>Red</span>
+                    <span id="count-red" class="text-zinc-500 tabular-nums">0</span>
+                </button>
+                <button type="button" onclick="setRagPill('amber')" id="pill-amber" class="rag-pill px-2.5 py-1 rounded-md text-xs font-mono transition border border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                    <span>Amber</span>
+                    <span id="count-amber" class="text-zinc-500 tabular-nums">0</span>
+                </button>
+                <button type="button" onclick="setRagPill('green')" id="pill-green" class="rag-pill px-2.5 py-1 rounded-md text-xs font-mono transition border border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                    <span>Green</span>
+                    <span id="count-green" class="text-zinc-500 tabular-nums">0</span>
+                </button>
+                <button type="button" onclick="setRagPill('unrated')" id="pill-unrated" class="rag-pill px-2.5 py-1 rounded-md text-xs font-mono transition border border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <span class="w-1.5 h-1.5 rounded-full bg-zinc-600 shrink-0"></span>
+                    <span>New</span>
+                    <span id="count-unrated" class="text-zinc-500 tabular-nums">38</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Row 4: Minimal Search, Grade & Strand Controls -->
+        <section aria-label="Search and Filter" class="flex flex-wrap items-center gap-2.5">
+            <div class="relative flex-1 min-w-[200px]">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input
+                    type="text"
+                    id="search-input"
+                    placeholder="Filter topics, tips, or notes..."
+                    oninput="handleFilterChange()"
+                    class="w-full pl-9 pr-8 py-2 text-xs bg-[#0f1115] border border-[#1f222a] focus:border-zinc-600 rounded-lg text-zinc-100 placeholder:text-zinc-500 focus:outline-none transition"
+                >
+                <button type="button" id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300" aria-label="Clear search">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                <select id="grade-filter" onchange="handleFilterChange()" aria-label="Filter by Grade Band" class="px-3 py-2 text-xs bg-[#0f1115] border border-[#1f222a] focus:border-zinc-600 rounded-lg text-zinc-300 focus:outline-none transition whitespace-nowrap">
+                    <option value="all">All Grades</option>
+                    <option value="1-3">Grades 1–3</option>
+                    <option value="4-5">Grades 4–5</option>
+                    <option value="6-7">Grades 6–7</option>
+                    <option value="8-9">Grades 8–9</option>
+                </select>
+
+                <select id="strand-filter" onchange="handleFilterChange()" aria-label="Filter by Strand" class="px-3 py-2 text-xs bg-[#0f1115] border border-[#1f222a] focus:border-zinc-600 rounded-lg text-zinc-300 focus:outline-none transition whitespace-nowrap">
+                    <option value="all">All 6 Strands</option>
+                    <option value="number">01. Number</option>
+                    <option value="algebra">02. Algebra</option>
+                    <option value="ratio">03. Ratio & Proportion</option>
+                    <option value="geometry">04. Geometry & Measures</option>
+                    <option value="probability">05. Probability</option>
+                    <option value="statistics">06. Statistics</option>
+                </select>
+
+                <button type="button" onclick="toggleAllStrands()" id="collapse-all-btn" title="Collapse or expand all strands" class="px-3 py-2 text-xs font-mono text-zinc-400 hover:text-zinc-200 bg-[#0f1115] border border-[#1f222a] hover:border-zinc-700 rounded-lg transition whitespace-nowrap shrink-0">
+                    Collapse
+                </button>
+            </div>
+        </section>
+
+        <!-- Syllabus Strands & Streamlined Topic Rows -->
+        <section id="syllabus-container" class="space-y-6" aria-label="Syllabus Topics">
+            <!-- Dynamically rendered -->
+        </section>
+
+        <!-- Minimal Empty State -->
+        <div id="empty-state" class="hidden py-16 text-center border border-dashed border-[#1f222a] rounded-xl space-y-2.5">
+            <p class="text-xs text-zinc-400">No topics match your current filter.</p>
+            <button onclick="resetAllFilters()" class="px-3 py-1.5 text-xs font-medium text-zinc-200 bg-[#0f1115] hover:bg-zinc-900 border border-[#1f222a] rounded-lg transition">
+                Clear filters
+            </button>
+        </div>
+
+    </main>
+
+    <!-- Minimal Footer -->
+    <footer class="border-t border-[#1f222a] py-6 mt-12">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-600">
+            <span>UK GCSE Maths 1–9 (AQA / Edexcel / OCR)</span>
+            <span>localStorage persistent</span>
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * Complete 6-Strand UK GCSE Mathematics 1–9 Curriculum (41 core topics covering Grades 1–9)
+         */
+        const SYLLABUS_DATA = [
+            {
+                id: 'number',
+                code: '01',
+                title: 'Number',
+                topics: [
+                    {
+                        id: 'num-place-bidmas',
+                        title: 'Place Value, Integers & Order of Operations',
+                        grade: 'G1',
+                        minGrade: 1,
+                        maxGrade: 1,
+                        keyTip: 'Apply BIDMAS strictly: Brackets, Indices, Division/Multiplication (left-to-right), Addition/Subtraction (left-to-right).'
+                    },
+                    {
+                        id: 'num-fdp-basics',
+                        title: 'Fractions, Decimals & Percentages Basics',
+                        grade: 'G2–3',
+                        minGrade: 2,
+                        maxGrade: 3,
+                        keyTip: 'Use a common denominator to add/subtract fractions; divide numerator by denominator to convert to a decimal.'
+                    },
+                    {
+                        id: 'num-hcf-lcm',
+                        title: 'Factors, Multiples, Primes & HCF/LCM',
+                        grade: 'G3–4',
+                        minGrade: 3,
+                        maxGrade: 4,
+                        keyTip: 'Write numbers as products of prime factors in a Venn diagram: intersection gives HCF, union gives LCM.'
+                    },
+                    {
+                        id: 'num-stdform-laws',
+                        title: 'Standard Form & Index Laws',
+                        grade: 'G4–5',
+                        minGrade: 4,
+                        maxGrade: 5,
+                        keyTip: 'Ensure 1 ≤ A < 10 in A × 10ⁿ; add powers when multiplying same bases and subtract when dividing.'
+                    },
+                    {
+                        id: 'num-indices',
+                        title: 'Fractional & Negative Indices',
+                        grade: 'G6–7',
+                        minGrade: 6,
+                        maxGrade: 7,
+                        keyTip: 'Negative flips the base (1/aⁿ); denominator is the root; numerator is the power.'
+                    },
+                    {
+                        id: 'num-surds',
+                        title: 'Surds & Rationalising the Denominator',
+                        grade: 'G7–8',
+                        minGrade: 7,
+                        maxGrade: 8,
+                        keyTip: 'Multiply numerator & denominator by the conjugate (a − √b) to apply the difference of two squares.'
+                    },
+                    {
+                        id: 'num-recurring-bounds',
+                        title: 'Recurring Decimals to Fractions & Upper/Lower Bounds',
+                        grade: 'G7–9',
+                        minGrade: 7,
+                        maxGrade: 9,
+                        keyTip: 'Align recurring decimals via powers of 10 and subtract; for division A ÷ B, Upper Bound = UB(A) ÷ LB(B).'
+                    }
+                ]
+            },
+            {
+                id: 'algebra',
+                code: '02',
+                title: 'Algebra',
+                topics: [
+                    {
+                        id: 'alg-notation-terms',
+                        title: 'Algebraic Notation & Collecting Like Terms',
+                        grade: 'G1–2',
+                        minGrade: 1,
+                        maxGrade: 2,
+                        keyTip: 'Combine only terms with identical variable powers (e.g., 3x² and 5x²), keeping the sign in front of each term.'
+                    },
+                    {
+                        id: 'alg-sub-linear',
+                        title: 'Substitution & Basic Linear Equations',
+                        grade: 'G2–3',
+                        minGrade: 2,
+                        maxGrade: 3,
+                        keyTip: 'Wrap negative numbers in brackets when substituting into powers (e.g., (−3)² = +9) and balance both sides.'
+                    },
+                    {
+                        id: 'alg-brackets-seq',
+                        title: 'Expanding Single Brackets & Sequences',
+                        grade: 'G3–4',
+                        minGrade: 3,
+                        maxGrade: 4,
+                        keyTip: 'Multiply every term inside the bracket by the term outside; linear nth term = dn + (first term − d).'
+                    },
+                    {
+                        id: 'alg-quadratics-lines',
+                        title: 'Factorising Quadratics & y = mx + c',
+                        grade: 'G4–5',
+                        minGrade: 4,
+                        maxGrade: 5,
+                        keyTip: 'Find two numbers multiplying to c and adding to b; in y = mx + c, m is gradient and c is the y-intercept.'
+                    },
+                    {
+                        id: 'alg-simul-ineq',
+                        title: 'Simultaneous Linear Equations & Inequalities',
+                        grade: 'G5–6',
+                        minGrade: 5,
+                        maxGrade: 6,
+                        keyTip: 'Match coefficients to eliminate a variable; reverse the inequality sign whenever multiplying or dividing by a negative.'
+                    },
+                    {
+                        id: 'alg-quad-formula',
+                        title: 'Quadratic Formula, Completing the Square & Sketching',
+                        grade: 'G7–8',
+                        minGrade: 7,
+                        maxGrade: 8,
+                        keyTip: 'Completing the square y = a(x + p)² + q reveals the turning point directly at (−p, q).'
+                    },
+                    {
+                        id: 'alg-frac-func-iter',
+                        title: 'Algebraic Fractions, Functions (Composite/Inverse) & Iteration',
+                        grade: 'G7–9',
+                        minGrade: 7,
+                        maxGrade: 9,
+                        keyTip: 'Factorise fractions before cancelling; evaluate fg(x) right-to-left; use the ANS key to iterate xₙ₊₁ = g(xₙ).'
+                    },
+                    {
+                        id: 'alg-circles-quadineq',
+                        title: 'Equation of a Circle, Tangents & Quadratic Inequalities',
+                        grade: 'G8–9',
+                        minGrade: 8,
+                        maxGrade: 9,
+                        keyTip: 'Tangent gradient = −1 ÷ radius gradient; always sketch the parabola to solve quadratic inequalities.'
+                    }
+                ]
+            },
+            {
+                id: 'ratio',
+                code: '03',
+                title: 'Ratio, Proportion & Rates of Change',
+                topics: [
+                    {
+                        id: 'rat-simplify-share',
+                        title: 'Simplifying Ratios & Sharing in a Ratio',
+                        grade: 'G2–3',
+                        minGrade: 2,
+                        maxGrade: 3,
+                        keyTip: 'Convert to matching units first, sum all ratio parts to find the value of 1 part, then multiply.'
+                    },
+                    {
+                        id: 'rat-unitary-bestbuys',
+                        title: 'Unitary Method & Best Buys',
+                        grade: 'G3–4',
+                        minGrade: 3,
+                        maxGrade: 4,
+                        keyTip: 'Compare cost per single unit (or grams per penny) consistently across all options and state your conclusion.'
+                    },
+                    {
+                        id: 'rat-pct-compound',
+                        title: 'Percentage Change, Reverse Percentages & Compound Interest',
+                        grade: 'G4–5',
+                        minGrade: 4,
+                        maxGrade: 5,
+                        keyTip: 'Compound interest: P × (1 ± r/100)ⁿ; for reverse percentages, divide by the multiplier to recover 100%.'
+                    },
+                    {
+                        id: 'rat-proportion',
+                        title: 'Direct & Inverse Proportion (Algebraic)',
+                        grade: 'G6–7',
+                        minGrade: 6,
+                        maxGrade: 7,
+                        keyTip: 'Translate y ∝ xⁿ into y = kxⁿ (or y = k/xⁿ), solve for constant k first, then rewrite the formula.'
+                    },
+                    {
+                        id: 'rat-growth-vtgraphs',
+                        title: 'Growth, Decay & Velocity-Time Graphs (Area/Gradient)',
+                        grade: 'G7–9',
+                        minGrade: 7,
+                        maxGrade: 9,
+                        keyTip: 'Area under a v–t graph equals distance travelled; gradient of a tangent gives instantaneous acceleration.'
+                    }
+                ]
+            },
+            {
+                id: 'geometry',
+                code: '04',
+                title: 'Geometry & Measures',
+                topics: [
+                    {
+                        id: 'geo-basic-angles-area',
+                        title: 'Basic Angle Facts, Perimeter & Area of 2D Shapes',
+                        grade: 'G1–3',
+                        minGrade: 1,
+                        maxGrade: 3,
+                        keyTip: 'Angles on a straight line sum to 180°; around a point 360°; trapezium area = ½(a + b)h.'
+                    },
+                    {
+                        id: 'geo-parallel-polygons',
+                        title: 'Angles in Parallel Lines & Polygons',
+                        grade: 'G3–4',
+                        minGrade: 3,
+                        maxGrade: 4,
+                        keyTip: 'Quote exact terms: Alternate, Corresponding, or Co-interior angles; sum of exterior angles is always 360°.'
+                    },
+                    {
+                        id: 'geo-circles-pythag',
+                        title: 'Circumference & Area of Circles, Pythagoras’ Theorem',
+                        grade: 'G4–5',
+                        minGrade: 4,
+                        maxGrade: 5,
+                        keyTip: 'C = πd and A = πr²; in a right-angled triangle, a² + b² = c² where c is always the hypotenuse.'
+                    },
+                    {
+                        id: 'geo-sohcahtoa-trans',
+                        title: 'Right-Angled Trigonometry (SOHCAHTOA) & Transformations',
+                        grade: 'G5',
+                        minGrade: 5,
+                        maxGrade: 5,
+                        keyTip: 'Label Opposite, Adjacent, and Hypotenuse relative to the angle; specify all details for transformations.'
+                    },
+                    {
+                        id: 'geo-arcs-3dshapes',
+                        title: 'Arcs, Sectors, Cylinders, Cones & Spheres',
+                        grade: 'G5–6',
+                        minGrade: 5,
+                        maxGrade: 6,
+                        keyTip: 'Multiply full circle circumference or area by θ/360; check whether cone/sphere formulas require radius or diameter.'
+                    },
+                    {
+                        id: 'geo-circle-theorems',
+                        title: 'Circle Theorems',
+                        grade: 'G6–8',
+                        minGrade: 6,
+                        maxGrade: 8,
+                        keyTip: 'Quote full geometric reasons (e.g., "Angle in a semicircle is 90°", "Alternate segment theorem").'
+                    },
+                    {
+                        id: 'geo-sine-cosine',
+                        title: 'Sine Rule, Cosine Rule & ½ab sin C',
+                        grade: 'G7–8',
+                        minGrade: 7,
+                        maxGrade: 8,
+                        keyTip: 'Use Cosine Rule for SAS or SSS triangles; Area = ½ab sin C requires two sides and the included angle.'
+                    },
+                    {
+                        id: 'geo-3dtrig-vectors',
+                        title: '3D Pythagoras/Trigonometry & Vectors Proof',
+                        grade: 'G8–9',
+                        minGrade: 8,
+                        maxGrade: 9,
+                        keyTip: 'Sketch the 2D right-angled triangle inside the 3D solid; for collinearity show AB = k·BC sharing point B.'
+                    }
+                ]
+            },
+            {
+                id: 'probability',
+                code: '05',
+                title: 'Probability',
+                topics: [
+                    {
+                        id: 'prob-scale-listing',
+                        title: 'Probability Scale & Listing Outcomes',
+                        grade: 'G1–2',
+                        minGrade: 1,
+                        maxGrade: 2,
+                        keyTip: 'Probabilities always lie between 0 and 1; all mutually exclusive outcomes sum to 1.'
+                    },
+                    {
+                        id: 'prob-samplespace-relfreq',
+                        title: 'Sample Space Diagrams & Relative Frequency',
+                        grade: 'G3–4',
+                        minGrade: 3,
+                        maxGrade: 4,
+                        keyTip: 'Use a two-way grid for two events; expected frequency = probability × number of trials.'
+                    },
+                    {
+                        id: 'prob-venn-freqtrees',
+                        title: 'Venn Diagrams & Frequency Trees',
+                        grade: 'G4–5',
+                        minGrade: 4,
+                        maxGrade: 5,
+                        keyTip: 'Fill the central intersection (A ∩ B) first and subtract from totals so items are not double-counted.'
+                    },
+                    {
+                        id: 'prob-trees-cond',
+                        title: 'Tree Diagrams (Independent & Conditional)',
+                        grade: 'G5–7',
+                        minGrade: 5,
+                        maxGrade: 7,
+                        keyTip: 'Multiply along branches (AND), add outcomes (OR); without replacement, reduce the denominator by 1.'
+                    },
+                    {
+                        id: 'prob-algebraic',
+                        title: 'Algebraic Probability Problems',
+                        grade: 'G8–9',
+                        minGrade: 8,
+                        maxGrade: 9,
+                        keyTip: 'Express probabilities in terms of n, set up the product equation, and solve the resulting quadratic.'
+                    }
+                ]
+            },
+            {
+                id: 'statistics',
+                code: '06',
+                title: 'Statistics',
+                topics: [
+                    {
+                        id: 'stat-charts-averages',
+                        title: 'Pictograms, Bar Charts & Mean/Median/Mode/Range',
+                        grade: 'G1–3',
+                        minGrade: 1,
+                        maxGrade: 3,
+                        keyTip: 'Order data first to find the median; always include a clear key on pictograms and equal bar widths.'
+                    },
+                    {
+                        id: 'stat-scatter-twoway',
+                        title: 'Scatter Graphs, Correlation & Two-Way Tables',
+                        grade: 'G3–4',
+                        minGrade: 3,
+                        maxGrade: 4,
+                        keyTip: 'Draw a line of best fit following the trend; avoid extrapolating outside the given data range.'
+                    },
+                    {
+                        id: 'stat-grouped-pie',
+                        title: 'Averages from Grouped Frequency Tables & Pie Charts',
+                        grade: 'G4–5',
+                        minGrade: 4,
+                        maxGrade: 5,
+                        keyTip: 'Estimate the mean using class midpoints: Σ(f × midpoint) ÷ Σf; pie chart angle = (frequency ÷ total) × 360°.'
+                    },
+                    {
+                        id: 'stat-cumfreq-box',
+                        title: 'Cumulative Frequency & Box Plots',
+                        grade: 'G6–7',
+                        minGrade: 6,
+                        maxGrade: 7,
+                        keyTip: 'Plot cumulative frequencies at upper class boundaries; compare both Median and IQR in context.'
+                    },
+                    {
+                        id: 'stat-histograms',
+                        title: 'Histograms with Unequal Class Widths',
+                        grade: 'G7–9',
+                        minGrade: 7,
+                        maxGrade: 9,
+                        keyTip: 'Frequency Density = Frequency ÷ Class Width; the area of each bar represents frequency.'
+                    }
+                ]
+            }
+        ];
+
+        const STORAGE_KEY = 'gcse_maths_1_9_rag_v1';
+        const HOW_TO_STORAGE_KEY = 'gcse_maths_1_9_howto_open_v1';
+
+        // Application State
+        let userProgress = {};
+        let collapsedStrands = {};
+        let expandedDrawers = {}; // { [topicId]: boolean }
+        let activeRagFilter = 'all';
+        let currentFocusTopicId = null;
+        let focusMode = 'due'; // 'due' | 'rag'
+        let allStrandsCollapsed = false;
+        let isHowToOpen = true;
+
+        /**
+         * Date & Spaced Repetition Helpers (Local Calendar Day Precision)
+         */
+        function getStartOfLocalDay(dateInput = new Date()) {
+            const d = new Date(dateInput);
+            d.setHours(0, 0, 0, 0);
+            return d;
+        }
+
+        function addDaysISO(days, baseDate = new Date()) {
+            const d = getStartOfLocalDay(baseDate);
+            d.setDate(d.getDate() + days);
+            return d.toISOString();
+        }
+
+        function getDayDiffFromToday(isoDateStr) {
+            if (!isoDateStr) return null;
+            const today = getStartOfLocalDay();
+            const target = getStartOfLocalDay(isoDateStr);
+            return Math.round((target - today) / (1000 * 60 * 60 * 24));
+        }
+
+        /**
+         * Computes the next interval in days for a given RAG rating and current topic state:
+         * - 'red' (Hard): Reset interval to 1 day
+         * - 'amber' (Okay): 3 days if new/short, or ~1.5x current interval
+         * - 'green' (Confident): Expanding ladder 1d -> 3d -> 7d -> 14d -> 30d -> 60d
+         */
+        function computeNextInterval(currentState, rating) {
+            const cur = Number(currentState.intervalDays) || 0;
+            const reviews = Number(currentState.reviewCount) || 0;
+
+            if (rating === 'red') {
+                return 1;
+            }
+            if (rating === 'amber') {
+                if (cur <= 1) return 3;
+                return Math.max(3, Math.round(cur * 1.5));
+            }
+            // rating === 'green'
+            if (reviews === 0 || cur === 0) return 3;
+            if (cur < 3) return 3;
+            if (cur < 7) return 7;
+            if (cur < 14) return 14;
+            if (cur < 30) return 30;
+            return Math.min(90, Math.round(cur * 2));
+        }
+
+        /**
+         * Evaluates Spaced Repetition status metadata for display and filtering
+         */
+        function getSpacedRepetitionStatus(state) {
+            const reviews = Number(state.reviewCount) || 0;
+            if (!state.nextReview && reviews === 0) {
+                return {
+                    isNew: true,
+                    isDue: false,
+                    isOverdue: false,
+                    daysUntilDue: null,
+                    label: 'NEW',
+                    pillClass: 'text-zinc-500 bg-zinc-900/80 border-[#1f222a]'
+                };
+            }
+
+            const diff = getDayDiffFromToday(state.nextReview);
+            if (diff === null || diff === 0) {
+                return {
+                    isNew: false,
+                    isDue: true,
+                    isOverdue: false,
+                    daysUntilDue: 0,
+                    label: 'DUE TODAY',
+                    pillClass: 'text-rose-400 bg-rose-500/10 border-rose-500/30'
+                };
+            }
+            if (diff < 0) {
+                const overdueDays = Math.abs(diff);
+                return {
+                    isNew: false,
+                    isDue: true,
+                    isOverdue: true,
+                    daysUntilDue: diff,
+                    label: `OVERDUE ${overdueDays}d`,
+                    pillClass: 'text-rose-300 bg-rose-500/15 border-rose-500/40'
+                };
+            }
+            return {
+                isNew: false,
+                isDue: false,
+                isOverdue: false,
+                daysUntilDue: diff,
+                label: `IN ${diff}d`,
+                pillClass: 'text-zinc-400 bg-zinc-900/70 border-[#1f222a]'
+            };
+        }
+
+        /**
+         * Checks whether a topic's grade span overlaps a selected grade band
+         */
+        function matchesGradeBand(topic, band) {
+            if (!band || band === 'all') return true;
+            const [bandMin, bandMax] = band.split('-').map(Number);
+            return topic.minGrade <= bandMax && topic.maxGrade >= bandMin;
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadProgressFromStorage();
+            initHowToUseState();
+            renderSyllabus();
+            updateDashboardStats();
+            lucide.createIcons();
+        });
+
+        function initHowToUseState() {
+            try {
+                const stored = localStorage.getItem(HOW_TO_STORAGE_KEY);
+                isHowToOpen = stored === null ? true : stored === 'true';
+            } catch {
+                isHowToOpen = true;
+            }
+            applyHowToUseVisibility();
+        }
+
+        function toggleHowToUse(forceState) {
+            isHowToOpen = typeof forceState === 'boolean' ? forceState : !isHowToOpen;
+            try {
+                localStorage.setItem(HOW_TO_STORAGE_KEY, String(isHowToOpen));
+            } catch {
+                // Ignore storage quota/privacy restrictions
+            }
+            applyHowToUseVisibility();
+        }
+
+        function applyHowToUseVisibility() {
+            const panel = document.getElementById('how-to-panel');
+            const btn = document.getElementById('how-to-toggle-btn');
+            if (panel) {
+                panel.classList.toggle('hidden', !isHowToOpen);
+            }
+            if (btn) {
+                btn.className = isHowToOpen
+                    ? 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-100 bg-zinc-800/80 border border-zinc-700 transition whitespace-nowrap'
+                    : 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-300 hover:text-zinc-100 bg-[#0f1115] hover:bg-zinc-900 border border-[#1f222a] hover:border-zinc-700 transition whitespace-nowrap';
+            }
+        }
+
+        function loadProgressFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                userProgress = raw ? JSON.parse(raw) : {};
+            } catch (err) {
+                console.error('Failed to load from localStorage:', err);
+                userProgress = {};
+            }
+        }
+
+        function saveProgressToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(userProgress));
+                const indicator = document.getElementById('save-indicator');
+                const statusText = document.getElementById('save-status-text');
+                if (indicator && statusText) {
+                    indicator.classList.remove('bg-emerald-500/80');
+                    indicator.classList.add('bg-zinc-200');
+                    statusText.textContent = 'Saving';
+                    setTimeout(() => {
+                        indicator.classList.remove('bg-zinc-200');
+                        indicator.classList.add('bg-emerald-500/80');
+                        statusText.textContent = 'Saved';
+                    }, 300);
+                }
+            } catch (err) {
+                console.error('Failed to save to localStorage:', err);
+                showToast('Browser storage unavailable — export JSON to save.');
+            }
+        }
+
+        function getTopicState(topicId) {
+            const raw = userProgress[topicId] || {};
+            return {
+                completed: !!raw.completed,
+                rag: raw.rag || null,
+                note: raw.note || '',
+                updatedAt: raw.updatedAt || null,
+                reviewCount: Number(raw.reviewCount) || 0,
+                intervalDays: Number(raw.intervalDays) || 0,
+                lastRevised: raw.lastRevised || raw.updatedAt || null,
+                nextReview: raw.nextReview || null
+            };
+        }
+
+        function toggleTopicCompleted(topicId) {
+            const current = getTopicState(topicId);
+            const nextCompleted = !current.completed;
+            const nowIso = new Date().toISOString();
+
+            // If marking completed for the first time with no schedule yet, initialize a 3-day review interval
+            const shouldInitSchedule = nextCompleted && current.reviewCount === 0 && !current.nextReview;
+            const nextInterval = shouldInitSchedule ? 3 : current.intervalDays;
+
+            userProgress[topicId] = {
+                ...current,
+                completed: nextCompleted,
+                updatedAt: nextCompleted ? nowIso : current.updatedAt,
+                lastRevised: nextCompleted ? nowIso : current.lastRevised,
+                reviewCount: shouldInitSchedule ? 1 : current.reviewCount,
+                intervalDays: nextInterval,
+                nextReview: shouldInitSchedule ? addDaysISO(nextInterval) : current.nextReview
+            };
+            saveProgressToStorage();
+            updateDashboardStats();
+            renderSyllabus();
+        }
+
+        /**
+         * Logs a Spaced Repetition review session (and updates RAG, intervalDays, reviewCount, nextReview)
+         */
+        function logReviewSession(topicId, rating, options = {}) {
+            const current = getTopicState(topicId);
+            const nowIso = new Date().toISOString();
+            const nextInterval = computeNextInterval(current, rating);
+            const nextReviewIso = addDaysISO(nextInterval);
+
+            userProgress[topicId] = {
+                ...current,
+                completed: true,
+                rag: rating,
+                reviewCount: current.reviewCount + 1,
+                intervalDays: nextInterval,
+                lastRevised: nowIso,
+                updatedAt: nowIso,
+                nextReview: nextReviewIso
+            };
+
+            saveProgressToStorage();
+            updateDashboardStats();
+            renderSyllabus();
+
+            if (!options.silent) {
+                const labelMap = { red: 'Hard', amber: 'Okay', green: 'Confident' };
+                showToast(`Logged ${labelMap[rating]} · Next review in ${nextInterval}d`);
+            }
+        }
+
+        function setTopicRag(topicId, rating) {
+            const current = getTopicState(topicId);
+            // Clicking the active RAG dot again clears the rating without deleting history
+            if (current.rag === rating) {
+                userProgress[topicId] = {
+                    ...current,
+                    rag: null,
+                    updatedAt: new Date().toISOString()
+                };
+                saveProgressToStorage();
+                updateDashboardStats();
+                renderSyllabus();
+                return;
+            }
+            // Otherwise, selecting a RAG rating logs/schedules the spaced repetition interval
+            logReviewSession(topicId, rating);
+        }
+
+        function toggleDrawer(topicId) {
+            expandedDrawers[topicId] = !expandedDrawers[topicId];
+            renderSyllabus();
+            if (expandedDrawers[topicId]) {
+                setTimeout(() => {
+                    const textarea = document.getElementById(`note-input-${topicId}`);
+                    if (textarea) textarea.focus();
+                }, 40);
+            }
+        }
+
+        function updateTopicNote(topicId, value) {
+            const current = getTopicState(topicId);
+            userProgress[topicId] = {
+                ...current,
+                note: value,
+                updatedAt: new Date().toISOString()
+            };
+            saveProgressToStorage();
+            const dot = document.getElementById(`note-dot-${topicId}`);
+            if (dot) {
+                dot.classList.toggle('hidden', value.trim().length === 0);
+            }
+        }
+
+        function toggleStrand(strandId) {
+            collapsedStrands[strandId] = !collapsedStrands[strandId];
+            renderSyllabus();
+        }
+
+        function toggleAllStrands() {
+            allStrandsCollapsed = !allStrandsCollapsed;
+            SYLLABUS_DATA.forEach(s => {
+                collapsedStrands[s.id] = allStrandsCollapsed;
+            });
+            document.getElementById('collapse-all-btn').textContent = allStrandsCollapsed ? 'Expand' : 'Collapse';
+            renderSyllabus();
+        }
+
+        function updateDashboardStats() {
+            let total = 0;
+            let completed = 0;
+            let dueCount = 0;
+            let red = 0;
+            let amber = 0;
+            let green = 0;
+            let unrated = 0;
+
+            SYLLABUS_DATA.forEach(strand => {
+                strand.topics.forEach(topic => {
+                    total++;
+                    const state = getTopicState(topic.id);
+                    const sr = getSpacedRepetitionStatus(state);
+
+                    if (state.completed) completed++;
+                    if (sr.isDue) dueCount++;
+                    if (state.rag === 'red') red++;
+                    else if (state.rag === 'amber') amber++;
+                    else if (state.rag === 'green') green++;
+                    else unrated++;
+                });
+            });
+
+            const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+            document.getElementById('stat-completion-pct').textContent = `${pct}%`;
+            document.getElementById('stat-completion-fraction').textContent = `${completed} / ${total} Completed`;
+
+            const dueBadgeText = document.getElementById('stat-due-today');
+            const dueBadgeBtn = document.getElementById('header-due-badge');
+            const headerDueDot = document.getElementById('header-due-dot');
+
+            if (dueBadgeText && dueBadgeBtn) {
+                dueBadgeText.textContent = `${dueCount} Due Today`;
+                if (dueCount > 0) {
+                    dueBadgeBtn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono bg-rose-500/10 text-rose-400 border border-rose-500/25 hover:bg-rose-500/20 transition tabular-nums whitespace-nowrap shrink-0';
+                    if (headerDueDot) headerDueDot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse shrink-0';
+                } else {
+                    dueBadgeBtn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 hover:bg-emerald-500/20 transition tabular-nums whitespace-nowrap shrink-0';
+                    if (headerDueDot) headerDueDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0';
+                }
+            }
+
+            document.getElementById('count-all').textContent = total;
+            document.getElementById('count-due').textContent = dueCount;
+            document.getElementById('count-red').textContent = red;
+            document.getElementById('count-amber').textContent = amber;
+            document.getElementById('count-green').textContent = green;
+            document.getElementById('count-unrated').textContent = unrated;
+
+            document.getElementById('bar-green').style.width = `${(green / total) * 100}%`;
+            document.getElementById('bar-amber').style.width = `${(amber / total) * 100}%`;
+            document.getElementById('bar-red').style.width = `${(red / total) * 100}%`;
+        }
+
+        function setRagPill(ragValue) {
+            activeRagFilter = activeRagFilter === ragValue && ragValue !== 'all' ? 'all' : ragValue;
+
+            // Update pill visual active states
+            const pills = ['all', 'due', 'red', 'amber', 'green', 'unrated'];
+            pills.forEach(p => {
+                const el = document.getElementById(`pill-${p}`);
+                if (!el) return;
+                if (p === activeRagFilter) {
+                    el.className = 'rag-pill px-2.5 py-1 rounded-md text-xs font-mono transition border border-zinc-700 bg-zinc-800/90 text-zinc-100 inline-flex items-center gap-1.5 whitespace-nowrap';
+                } else {
+                    el.className = 'rag-pill px-2.5 py-1 rounded-md text-xs font-mono transition border border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 inline-flex items-center gap-1.5 whitespace-nowrap';
+                }
+            });
+
+            renderSyllabus();
+        }
+
+        function handleFilterChange() {
+            const searchVal = document.getElementById('search-input').value;
+            document.getElementById('clear-search-btn').classList.toggle('hidden', searchVal.length === 0);
+            renderSyllabus();
+        }
+
+        function clearSearch() {
+            document.getElementById('search-input').value = '';
+            handleFilterChange();
+        }
+
+        function resetAllFilters() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('grade-filter').value = 'all';
+            document.getElementById('strand-filter').value = 'all';
+            document.getElementById('clear-search-btn').classList.add('hidden');
+            setRagPill('all');
+        }
+
+        function formatShortDate(isoString) {
+            if (!isoString) return null;
+            try {
+                const date = new Date(isoString);
+                return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+            } catch {
+                return null;
+            }
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function renderSyllabus() {
+            const container = document.getElementById('syllabus-container');
+            const emptyState = document.getElementById('empty-state');
+
+            const searchQuery = document.getElementById('search-input').value.trim().toLowerCase();
+            const gradeFilter = document.getElementById('grade-filter').value;
+            const strandFilter = document.getElementById('strand-filter').value;
+            const isAnyFilterActive = searchQuery !== '' || gradeFilter !== 'all' || strandFilter !== 'all' || activeRagFilter !== 'all';
+
+            let visibleCount = 0;
+            let html = '';
+
+            SYLLABUS_DATA.forEach(strand => {
+                if (strandFilter !== 'all' && strand.id !== strandFilter) return;
+
+                const matchingTopics = strand.topics.filter(topic => {
+                    const state = getTopicState(topic.id);
+                    const sr = getSpacedRepetitionStatus(state);
+
+                    if (!matchesGradeBand(topic, gradeFilter)) return false;
+
+                    if (activeRagFilter !== 'all') {
+                        if (activeRagFilter === 'due' && !sr.isDue) return false;
+                        if (activeRagFilter === 'unrated' && state.rag !== null) return false;
+                        if (['red', 'amber', 'green'].includes(activeRagFilter) && state.rag !== activeRagFilter) return false;
+                    }
+
+                    if (searchQuery !== '') {
+                        const haystack = `${topic.title} ${topic.keyTip} ${topic.grade} ${sr.label} ${state.note || ''}`.toLowerCase();
+                        if (!haystack.includes(searchQuery)) return false;
+                    }
+
+                    return true;
+                });
+
+                if (matchingTopics.length === 0) return;
+                visibleCount += matchingTopics.length;
+
+                const strandCompleted = strand.topics.filter(t => getTopicState(t.id).completed).length;
+                const isCollapsed = !!collapsedStrands[strand.id] && !isAnyFilterActive;
+
+                html += `
+                <section class="space-y-2">
+                    <!-- Minimal Strand Header -->
+                    <button
+                        type="button"
+                        onclick="toggleStrand('${strand.id}')"
+                        class="w-full flex items-center justify-between py-1.5 px-1 text-left group"
+                        aria-expanded="${!isCollapsed}"
+                    >
+                        <div class="flex items-center gap-2.5">
+                            <span class="font-mono text-[11px] text-zinc-500">${strand.code}</span>
+                            <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-300 group-hover:text-white transition">
+                                ${strand.title}
+                            </h2>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="font-mono text-[11px] text-zinc-500 tabular-nums">${strandCompleted}/${strand.topics.length}</span>
+                            <i data-lucide="${isCollapsed ? 'chevron-right' : 'chevron-down'}" class="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 transition"></i>
+                        </div>
+                    </button>
+
+                    <!-- Clean Hairline Container for Rows -->
+                    <div class="${isCollapsed ? 'hidden' : 'bg-[#0f1115] border border-[#1f222a] rounded-xl divide-y divide-[#1f222a] overflow-hidden'}">
+                        ${matchingTopics.map(topic => renderTopicRow(topic)).join('')}
+                    </div>
+                </section>
+                `;
+            });
+
+            container.innerHTML = html;
+            emptyState.classList.toggle('hidden', visibleCount > 0);
+            lucide.createIcons();
+        }
+
+        function renderTopicRow(topic) {
+            const state = getTopicState(topic.id);
+            const sr = getSpacedRepetitionStatus(state);
+            const hasNote = state.note && state.note.trim().length > 0;
+            const isDrawerOpen = !!expandedDrawers[topic.id];
+            const revisedDate = formatShortDate(state.lastRevised);
+
+            // Preview next intervals for the drawer's quick session logger
+            const nextHard = computeNextInterval(state, 'red');
+            const nextOkay = computeNextInterval(state, 'amber');
+            const nextConfident = computeNextInterval(state, 'green');
+
+            return `
+            <div id="topic-row-${topic.id}" class="transition-colors hover:bg-zinc-900/40">
+                <div class="px-4 py-3 flex items-center justify-between gap-3">
+                    <!-- Left: Checkbox, Title, Grade Tag, SR Due Pill -->
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                        <input
+                            type="checkbox"
+                            id="chk-${topic.id}"
+                            ${state.completed ? 'checked' : ''}
+                            onchange="toggleTopicCompleted('${topic.id}')"
+                            class="minimal-check shrink-0"
+                            aria-label="Mark ${escapeHtml(topic.title)} revised"
+                        >
+
+                        <div class="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <label for="chk-${topic.id}" class="text-[13px] sm:text-sm font-medium cursor-pointer transition truncate ${state.completed && !sr.isDue ? 'text-zinc-300' : 'text-zinc-100'}">
+                                ${topic.title}
+                            </label>
+
+                            <span class="font-mono text-[10px] text-zinc-500 bg-zinc-900/90 border border-[#1f222a] px-1.5 py-0.5 rounded tabular-nums shrink-0">
+                                ${topic.grade}
+                            </span>
+
+                            <span title="${state.reviewCount > 0 ? `Reviewed ${state.reviewCount}x · Interval ${state.intervalDays}d` : 'Not reviewed yet'}" class="font-mono text-[10px] px-1.5 py-0.5 rounded border tabular-nums shrink-0 ${sr.pillClass}">
+                                ${sr.label}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Right: Minimalist 3-Dot RAG Selector & Session/Note Drawer Toggle -->
+                    <div class="flex items-center gap-2 shrink-0">
+                        <!-- 3-Dot RAG Pill Selector (also schedules SR interval) -->
+                        <div class="inline-flex items-center gap-1 bg-zinc-950/80 border border-[#1f222a] px-1.5 py-1 rounded-full" role="group" aria-label="RAG Confidence & Schedule">
+                            <button
+                                type="button"
+                                onclick="setTopicRag('${topic.id}', 'red')"
+                                title="Red — Hard (Next review in ${nextHard}d)"
+                                aria-label="Rate Red"
+                                class="w-4 h-4 rounded-full flex items-center justify-center transition ${
+                                    state.rag === 'red' ? 'bg-red-500/20' : 'hover:bg-zinc-800/80'
+                                }"
+                            >
+                                <span class="w-2 h-2 rounded-full transition-all ${
+                                    state.rag === 'red'
+                                        ? 'bg-red-500 shadow-[0_0_8px_#ef4444] scale-110'
+                                        : 'bg-red-500/25 hover:bg-red-500/60'
+                                }"></span>
+                            </button>
+
+                            <button
+                                type="button"
+                                onclick="setTopicRag('${topic.id}', 'amber')"
+                                title="Amber — Okay (Next review in ${nextOkay}d)"
+                                aria-label="Rate Amber"
+                                class="w-4 h-4 rounded-full flex items-center justify-center transition ${
+                                    state.rag === 'amber' ? 'bg-amber-500/20' : 'hover:bg-zinc-800/80'
+                                }"
+                            >
+                                <span class="w-2 h-2 rounded-full transition-all ${
+                                    state.rag === 'amber'
+                                        ? 'bg-amber-500 shadow-[0_0_8px_#f59e0b] scale-110'
+                                        : 'bg-amber-500/25 hover:bg-amber-500/60'
+                                }"></span>
+                            </button>
+
+                            <button
+                                type="button"
+                                onclick="setTopicRag('${topic.id}', 'green')"
+                                title="Green — Confident (Next review in ${nextConfident}d)"
+                                aria-label="Rate Green"
+                                class="w-4 h-4 rounded-full flex items-center justify-center transition ${
+                                    state.rag === 'green' ? 'bg-emerald-500/20' : 'hover:bg-zinc-800/80'
+                                }"
+                            >
+                                <span class="w-2 h-2 rounded-full transition-all ${
+                                    state.rag === 'green'
+                                        ? 'bg-emerald-500 shadow-[0_0_8px_#10b981] scale-110'
+                                        : 'bg-emerald-500/25 hover:bg-emerald-500/60'
+                                }"></span>
+                            </button>
+                        </div>
+
+                        <!-- Subtle Log Session, Exam Tip & Notes Toggle Button -->
+                        <button
+                            type="button"
+                            onclick="toggleDrawer('${topic.id}')"
+                            title="Log review session, exam tip & notes"
+                            aria-label="Toggle session logger and notes"
+                            class="relative p-1.5 rounded-lg border transition ${
+                                isDrawerOpen
+                                    ? 'bg-zinc-800 border-zinc-700 text-zinc-100'
+                                    : hasNote
+                                        ? 'bg-transparent border-transparent text-zinc-200 hover:bg-zinc-900'
+                                        : 'bg-transparent border-transparent text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900'
+                            }"
+                        >
+                            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                            <span id="note-dot-${topic.id}" class="${hasNote ? '' : 'hidden'} absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-zinc-200"></span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Inline Spaced Repetition Logger, Exam Tip & Mistake Log -->
+                ${isDrawerOpen ? `
+                <div class="px-4 pb-3.5 pt-2.5 pl-4 sm:pl-11 space-y-3 bg-zinc-950/50 border-t border-[#1f222a]/60">
+                    <!-- Quick Session Logger Bar -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#1f222a]/60">
+                        <div class="flex items-center gap-2 text-[11px] font-mono text-zinc-500 tabular-nums">
+                            <span>Log session:</span>
+                            <span>${state.reviewCount}x reviewed</span>
+                            ${revisedDate ? `<span>· last ${revisedDate}</span>` : ''}
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button
+                                type="button"
+                                onclick="logReviewSession('${topic.id}', 'red')"
+                                class="px-2.5 py-1 rounded-md text-[11px] font-mono bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/25 transition tabular-nums"
+                            >
+                                Hard (${nextHard}d)
+                            </button>
+                            <button
+                                type="button"
+                                onclick="logReviewSession('${topic.id}', 'amber')"
+                                class="px-2.5 py-1 rounded-md text-[11px] font-mono bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/25 transition tabular-nums"
+                            >
+                                Okay (${nextOkay}d)
+                            </button>
+                            <button
+                                type="button"
+                                onclick="logReviewSession('${topic.id}', 'green')"
+                                class="px-2.5 py-1 rounded-md text-[11px] font-mono bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/25 transition tabular-nums"
+                            >
+                                Confident (${nextConfident}d)
+                            </button>
+                        </div>
+                    </div>
+
+                    <p class="text-xs text-zinc-400 leading-relaxed">
+                        <span class="font-mono text-[11px] text-zinc-500 uppercase mr-1.5">Tip</span>${topic.keyTip}
+                    </p>
+
+                    <textarea
+                        id="note-input-${topic.id}"
+                        rows="2"
+                        placeholder="Add formula reminder or mistake log..."
+                        oninput="updateTopicNote('${topic.id}', this.value)"
+                        class="w-full px-3 py-2 text-xs bg-[#09090b] border border-[#1f222a] focus:border-zinc-600 rounded-lg text-zinc-200 placeholder:text-zinc-600 focus:outline-none transition resize-y"
+                    >${escapeHtml(state.note || '')}</textarea>
+                </div>
+                ` : ''}
+            </div>
+            `;
+        }
+
+        function openFocusModal() {
+            // Default to 'due' if any topics are due, otherwise 'rag'
+            const hasDue = SYLLABUS_DATA.some(s =>
+                s.topics.some(t => getSpacedRepetitionStatus(getTopicState(t.id)).isDue)
+            );
+            setFocusMode(hasDue ? 'due' : 'rag');
+        }
+
+        function setFocusMode(mode) {
+            focusMode = mode;
+            const dueBtn = document.getElementById('focus-mode-due');
+            const ragBtn = document.getElementById('focus-mode-rag');
+            if (dueBtn && ragBtn) {
+                dueBtn.className = mode === 'due'
+                    ? 'px-2 py-1 text-[11px] font-mono rounded-md transition bg-zinc-800 text-zinc-100'
+                    : 'px-2 py-1 text-[11px] font-mono rounded-md transition text-zinc-500 hover:text-zinc-300';
+                ragBtn.className = mode === 'rag'
+                    ? 'px-2 py-1 text-[11px] font-mono rounded-md transition bg-zinc-800 text-zinc-100'
+                    : 'px-2 py-1 text-[11px] font-mono rounded-md transition text-zinc-500 hover:text-zinc-300';
+            }
+            pickRandomFocusTopic();
+        }
+
+        /**
+         * Focus Picker Modal:
+         * - 'due' mode: Prioritizes Overdue & Due Today topics first, then New unreviewed topics, then Red/Amber
+         * - 'rag' mode: Prioritizes Red first, falls back to Amber, then Uncompleted
+         */
+        function pickRandomFocusTopic() {
+            const focusGradeSelect = document.getElementById('focus-grade-band');
+            const selectedBand = focusGradeSelect ? focusGradeSelect.value : 'all';
+
+            const allTopics = [];
+            SYLLABUS_DATA.forEach(strand => {
+                strand.topics.forEach(t => {
+                    if (matchesGradeBand(t, selectedBand)) {
+                        allTopics.push({ ...t, strandTitle: strand.title, strandCode: strand.code, strandId: strand.id });
+                    }
+                });
+            });
+
+            let pool = [];
+            if (focusMode === 'due') {
+                // 1. Overdue & Due Today topics sorted by most overdue first
+                const dueTopics = allTopics
+                    .map(t => ({ topic: t, sr: getSpacedRepetitionStatus(getTopicState(t.id)) }))
+                    .filter(item => item.sr.isDue)
+                    .sort((a, b) => (a.sr.daysUntilDue || 0) - (b.sr.daysUntilDue || 0))
+                    .map(item => item.topic);
+
+                if (dueTopics.length > 0) {
+                    pool = dueTopics;
+                } else {
+                    // 2. Fallback to New unreviewed topics, then Red/Amber
+                    pool = allTopics.filter(t => getSpacedRepetitionStatus(getTopicState(t.id)).isNew);
+                    if (pool.length === 0) pool = allTopics.filter(t => getTopicState(t.id).rag === 'red');
+                    if (pool.length === 0) pool = allTopics.filter(t => getTopicState(t.id).rag === 'amber');
+                    if (pool.length === 0) pool = allTopics;
+                }
+            } else {
+                pool = allTopics.filter(t => getTopicState(t.id).rag === 'red');
+                if (pool.length === 0) pool = allTopics.filter(t => getTopicState(t.id).rag === 'amber');
+                if (pool.length === 0) pool = allTopics.filter(t => !getTopicState(t.id).completed);
+                if (pool.length === 0) pool = allTopics;
+            }
+
+            const candidates = pool.length > 1 ? pool.filter(t => t.id !== currentFocusTopicId) : pool;
+            const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+            currentFocusTopicId = chosen.id;
+
+            const state = getTopicState(chosen.id);
+            const sr = getSpacedRepetitionStatus(state);
+
+            const nextHard = computeNextInterval(state, 'red');
+            const nextOkay = computeNextInterval(state, 'amber');
+            const nextConfident = computeNextInterval(state, 'green');
+
+            const ragIndicator = state.rag === 'red'
+                ? '<span class="inline-flex items-center gap-1.5 font-mono text-[11px] text-red-400"><span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>Red</span>'
+                : state.rag === 'amber'
+                    ? '<span class="inline-flex items-center gap-1.5 font-mono text-[11px] text-amber-400"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Amber</span>'
+                    : state.rag === 'green'
+                        ? '<span class="inline-flex items-center gap-1.5 font-mono text-[11px] text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Green</span>'
+                        : '<span class="inline-flex items-center gap-1.5 font-mono text-[11px] text-zinc-500"><span class="w-1.5 h-1.5 rounded-full bg-zinc-600"></span>Unrated</span>';
+
+            document.getElementById('focus-content').innerHTML = `
+                <div class="space-y-3">
+                    <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-zinc-500">
+                        <span>${chosen.strandCode} ${chosen.strandTitle}</span>
+                        <span>·</span>
+                        <span>${chosen.grade}</span>
+                        <span>·</span>
+                        ${ragIndicator}
+                        <span class="px-1.5 py-0.5 rounded border text-[10px] tabular-nums ${sr.pillClass}">${sr.label}</span>
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-zinc-100 leading-snug">
+                        ${chosen.title}
+                    </h3>
+
+                    <div class="p-3 rounded-lg bg-[#09090b] border border-[#1f222a] text-xs text-zinc-400 leading-relaxed">
+                        <span class="font-mono text-[10px] uppercase tracking-wider text-zinc-500 block mb-1">Exam Tip</span>
+                        ${chosen.keyTip}
+                    </div>
+
+                    ${state.note && state.note.trim() ? `
+                        <div class="p-3 rounded-lg bg-[#09090b] border border-[#1f222a] text-xs text-zinc-300 leading-relaxed">
+                            <span class="font-mono text-[10px] uppercase tracking-wider text-zinc-500 block mb-1">Your Note</span>
+                            ${escapeHtml(state.note)}
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+
+            document.getElementById('focus-sr-actions').innerHTML = `
+                <div class="flex items-center justify-between text-[11px] font-mono text-zinc-500">
+                    <span>Rate recall to schedule next review:</span>
+                    <span class="tabular-nums">${state.reviewCount}x reviewed</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" onclick="logFromFocusModal('${chosen.id}', 'red')" class="py-2 px-2 rounded-lg text-xs font-mono bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/25 transition tabular-nums text-center">
+                        Hard (${nextHard}d)
+                    </button>
+                    <button type="button" onclick="logFromFocusModal('${chosen.id}', 'amber')" class="py-2 px-2 rounded-lg text-xs font-mono bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/25 transition tabular-nums text-center">
+                        Okay (${nextOkay}d)
+                    </button>
+                    <button type="button" onclick="logFromFocusModal('${chosen.id}', 'green')" class="py-2 px-2 rounded-lg text-xs font-mono bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/25 transition tabular-nums text-center">
+                        Confident (${nextConfident}d)
+                    </button>
+                </div>
+            `;
+
+            document.getElementById('focus-jump-btn').onclick = () => {
+                closeFocusModal();
+                resetAllFilters();
+                collapsedStrands[chosen.strandId] = false;
+                expandedDrawers[chosen.id] = true;
+                renderSyllabus();
+                setTimeout(() => {
+                    const el = document.getElementById(`topic-row-${chosen.id}`);
+                    if (el) {
+                        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        el.classList.add('bg-zinc-800/60');
+                        setTimeout(() => el.classList.remove('bg-zinc-800/60'), 1400);
+                    }
+                }, 60);
+            };
+
+            const modal = document.getElementById('focus-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function logFromFocusModal(topicId, rating) {
+            logReviewSession(topicId, rating);
+            pickRandomFocusTopic();
+        }
+
+        function closeFocusModal() {
+            const modal = document.getElementById('focus-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function exportProgress() {
+            const payload = {
+                app: 'GCSE Maths 1-9 Revision Checklist',
+                exportedAt: new Date().toISOString(),
+                progress: userProgress
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `gcse-maths-1-9-${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Exported JSON backup');
+        }
+
+        function importProgress(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    const importedData = parsed.progress ? parsed.progress : parsed;
+                    if (!importedData || typeof importedData !== 'object') throw new Error('Invalid format');
+                    userProgress = importedData;
+                    saveProgressToStorage();
+                    updateDashboardStats();
+                    renderSyllabus();
+                    showToast('Progress restored from JSON');
+                } catch {
+                    showToast('Invalid JSON backup file');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function requestResetProgress() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            document.getElementById('confirm-cancel-btn').onclick = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+
+            document.getElementById('confirm-proceed-btn').onclick = () => {
+                userProgress = {};
+                expandedDrawers = {};
+                saveProgressToStorage();
+                updateDashboardStats();
+                renderSyllabus();
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                showToast('All progress cleared');
+            };
+        }
+
+        function showToast(message) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'bg-[#0f1115] border border-[#1f222a] text-zinc-200 px-3.5 py-2 rounded-lg text-xs font-mono pointer-events-auto transition-all duration-300';
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(6px)';
+                setTimeout(() => toast.remove(), 250);
+            }, 2600);
+        }
+    </script>
+</body>
+</html>
